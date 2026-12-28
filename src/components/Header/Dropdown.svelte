@@ -1,0 +1,168 @@
+<script>
+	import { getGameContext } from '../../domain/context.js';
+	import { modal, modalData } from '../../domain/stores/modal.js';
+	import { difficulty } from '../../domain/stores/difficulty.js';
+	import { validateSencode, decodeSencode, generateSudoku } from '../../domain/index.js';
+	import { DIFFICULTIES, DIFFICULTY_CUSTOM, DROPDOWN_DURATION } from '../../domain/constants.js';
+	import { slide, fade } from 'svelte/transition';
+
+	const gameStore = getGameContext();
+
+	let dropdownVisible = false;
+
+	function handleDifficulty(difficultyValue) {
+		dropdownVisible = false;
+		modal.show('confirm', {
+			title: 'New Game',
+			text: 'Start new game with difficulty "' + DIFFICULTIES[difficultyValue] + '"?',
+			button: 'Continue',
+			onHide: () => {},
+			callback: () => {
+				// 使用领域对象开始新游戏（GameStore 是唯一的真相源）
+				const grid = generateSudoku(difficultyValue);
+				gameStore.load(grid);
+				difficulty.set(difficultyValue);
+			},
+		});
+	}
+
+	function handleCreateOwn() {
+		dropdownVisible = false;
+		modal.show('confirm', {
+			title: 'Create Own',
+			text: 'Switch to the creator mode to create your own Sudoku puzzle?',
+			button: 'Continue',
+			onHide: () => {},
+			callback: () => {
+				// TODO: 实现自定义创建模式
+			},
+		});
+	}
+
+	function handleEnterCode() {
+		dropdownVisible = false;
+		modal.show('prompt', {
+			title: 'Enter Code',
+			text: 'Please enter the code of the Sudoku puzzle you want to play:',
+			fontMono: true,
+			button: 'Start',
+			onHide: () => {},
+			callback: (value) => {
+				// 使用领域对象从 sencode 加载游戏
+				const grid = decodeSencode(value);
+				gameStore.load(grid);
+			},
+			validate: validateSencode
+		});
+	}
+	function handleAISolve() {
+		dropdownVisible = false;
+		const result = gameStore.getAISolve();
+		modal.show('aisolve', { result });
+	}
+
+	function handleAIDifficulty() {
+		dropdownVisible = false;
+		const analysis = gameStore.getDifficultyAnalysis();
+		modal.show('aidifficulty', { analysis });
+	}
+
+	function showDropdown() {
+		dropdownVisible = true;
+	}
+
+	function hideDropdown() {
+		dropdownVisible = false;
+	}
+</script>
+
+<div class="dropdown">
+	<button class="dropdown-button" on:click={dropdownVisible ? hideDropdown : showDropdown} title="{dropdownVisible ? 'Close' : 'Open'} Menu">
+		<svg class="icon-outline mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+			<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h12" />
+		</svg>
+
+		<span class="text-2xl tracking-wider">{$difficulty === DIFFICULTY_CUSTOM ? 'Custom' : DIFFICULTIES[$difficulty]}</span>
+	</button>
+
+	{#if dropdownVisible}
+		<button transition:fade={{duration: DROPDOWN_DURATION}} class="dropdown-overlay" on:click={hideDropdown} tabindex="-1"></button>
+
+		<div transition:slide={{duration: DROPDOWN_DURATION}} class="dropdown-menu">
+			{#each Object.entries(DIFFICULTIES) as [difficultyValue, difficultyLabel]}
+				<a class="dropdown-item" on:click|preventDefault={() => handleDifficulty(difficultyValue)} href="/difficulty-{difficultyValue}" title="Set difficulty to '{difficultyLabel}'">
+					<svg class="icon-solid" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+						<path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+					</svg>
+
+					<span class="align-middle">{difficultyLabel}</span>
+				</a>
+			{/each}
+
+			<hr class="my-1">
+
+			<a class="dropdown-item" on:click|preventDefault={handleCreateOwn} href="/create" title="Create your own Sudoku puzzle">
+				<svg class="icon-solid" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+					<path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" />
+				</svg>
+
+				<span class="align-middle">Create Own</span>
+			</a>
+			<a class="dropdown-item" on:click|preventDefault={handleEnterCode} href="/enter-code" title="Enter a Sudoku puzzle code from a friend">
+				<svg class="icon-solid" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+					<path d="M17.414 2.586a2 2 0 00-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 000-2.828z" />
+					<path fill-rule="evenodd" d="M2 6a2 2 0 012-2h4a1 1 0 010 2H4v10h10v-4a1 1 0 112 0v4a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" clip-rule="evenodd" />
+				</svg>
+
+				<span class="align-middle">Enter Code</span>
+			</a>
+
+				<a class="dropdown-item" on:click|preventDefault={handleAISolve} href="/ai-solve" title="AI step-by-step solve">
+					<svg class="icon-solid" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+						<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+					</svg>
+
+					<span class="align-middle">AI Solve</span>
+				</a>
+				<a class="dropdown-item" on:click|preventDefault={handleAIDifficulty} href="/ai-difficulty" title="AI difficulty analysis">
+					<svg class="icon-solid" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+						<path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
+						<path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd" />
+					</svg>
+
+					<span class="align-middle">AI Analysis</span>
+				</a>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.dropdown {
+		@apply relative;
+	}
+
+	.dropdown-button {
+		@apply relative z-30 block flex outline-none items-center;
+	}
+
+	.dropdown-overlay {
+		@apply fixed z-20 inset-0 h-full w-full bg-black bg-opacity-50 outline-none cursor-default;
+	}
+
+	.dropdown-menu {
+		@apply absolute z-30 left-0 mt-2 py-2 w-48 bg-white rounded-lg shadow-xl;
+	}
+
+
+	.dropdown-item {
+		@apply block px-4 py-2 text-gray-800 transition-colors duration-100 text-lg tracking-wide font-semibold;
+	}
+
+	.dropdown-item:hover {
+		@apply bg-primary text-white;
+	}
+
+	.dropdown-item:active {
+		@apply bg-primary-dark;
+	}
+</style>
